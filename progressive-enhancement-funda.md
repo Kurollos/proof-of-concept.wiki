@@ -1,46 +1,102 @@
-Progressive Enhancement – Funda
+**Progressive Enhancement – Funda**
 
-1. Wat is Progressive Enhancement?
-Progressive Enhancement (PE) is een manier om websites te ontwikkelen waarbij je begint met een werkende basis. Eerst zorg je ervoor dat de belangrijkste functionaliteiten beschikbaar zijn met HTML en serverfunctionaliteit. Daarna voeg je CSS toe voor de vormgeving en JavaScript voor extra interacties.
+**1. Wat is Progressive Enhancement?**
+Progressive Enhancement (PE) is een manier van webontwikkeling waarbij je begint met een werkende basis. Daarna voeg je extra mogelijkheden toe om de gebruikerservaring te verbeteren.
 
-Het doel is dat gebruikers de belangrijkste functies van een website kunnen gebruiken, ook wanneer JavaScript is uitgeschakeld of niet beschikbaar is.
-Bij mijn Funda-project heb ik onderzocht of de belangrijkste functies blijven werken zonder JavaScript. Daarna heb ik gekeken hoe JavaScript de gebruikerservaring kan verbeteren met animaties, feedbackmeldingen en een dynamische favorietenteller.
+Bij mijn Funda-project bestaat deze basis uit HTML-formulieren en serverfunctionaliteit. CSS zorgt voor de vormgeving en JavaScript voegt extra interacties toe, zoals animaties, feedbackmeldingen en een dynamische favorietenteller.
 
-2. Waarom heb ik Progressive Enhancement toegepast?
-Tijdens mijn reparatie wilde ik controleren of mijn website te afhankelijk was van JavaScript. Wanneer een website alleen via JavaScript belangrijke acties kan uitvoeren, kunnen die functies niet meer werken als JavaScript niet beschikbaar is.
+Het doel is dat de belangrijkste functionaliteiten blijven werken wanneer JavaScript is uitgeschakeld. JavaScript verbetert de interactie, maar is niet noodzakelijk voor de basisactie.
 
-Daarom heb ik onderzocht of gebruikers woningen kunnen bekijken, sorteren, opslaan en verwijderen uit hun favorieten zonder JavaScript.
-Mijn doel was om de basisfunctionaliteit betrouwbaar te maken en JavaScript alleen te gebruiken voor extra interacties.
+**2. Waarom heb ik Progressive Enhancement toegepast?**
+Tijdens mijn reparatie wilde ik onderzoeken of mijn Funda-website te afhankelijk was van JavaScript. Daarom heb ik de werking van de favorietenfunctionaliteit gecontroleerd met JavaScript uitgeschakeld en ingeschakeld.
 
-3. De basisfunctionaliteit met HTML en de server
+Ik heb onderzocht of gebruikers:
+Woningen kunnen bekijken.
+Een woningdetailpagina kunnen openen.
+Een woning kunnen toevoegen aan favorieten.
+Een woning weer kunnen verwijderen uit favorieten.
+De sorteerfunctie kunnen gebruiken.
 
-Voor de basisfunctionaliteit gebruik ik HTML-formulieren die een POST-aanvraag naar mijn Express-server versturen.
-Een voorbeeld uit mijn detail.liquid is het favorietenformulier:
+Daarnaast heb ik de server en JavaScript aangepast, zodat normale formulieraanvragen en aanvragen vanuit JavaScript op de juiste manier worden afgehandeld.
 
+**3. De basisfunctionaliteit in detail.liquid**
+In mijn bestand detail.liquid gebruik ik een HTML-formulier waarmee de gebruiker een woning kan toevoegen aan of verwijderen uit de favorieten.
+
+Codefragment
+``
 <form
+  class="favorite-form"
   method="POST"
   action="/favorites/add/{{ listing.id }}"
 >
-  <button type="submit" class="save-btn">
-    Bewaren
+  <button
+    class="save-btn"
+    type="submit"
+    aria-label="{% if listing.is_favorite %}Woning verwijderen uit favorieten{% else %}Woning toevoegen aan favorieten{% endif %}"
+  >
+    <span class="btn-text">
+      {% if listing.is_favorite %}
+        ❤️ Opgeslagen
+      {% else %}
+        🤍 Bewaren
+      {% endif %}
+    </span>
   </button>
+
+  <p
+    class="favorite-feedback"
+    aria-live="polite"
+  ></p>
 </form>
+``
 
-Het formulier gebruikt method="POST" om een actie naar de server te versturen. De action bepaalt welke serverroute de aanvraag ontvangt.
-Doordat het formulier een normale HTML-formulieraanvraag kan versturen, is JavaScript niet noodzakelijk om de actie uit te voeren.
-Wanneer een gebruiker op de knop klikt, verwerkt de server de aanvraag en wordt de gebruiker teruggestuurd naar de detailpagina. De bijgewerkte status van de woning wordt daarna opnieuw weergegeven.
+Wat doet deze code?
+method="POST" verstuurt een formulieraanvraag naar de server.
+action="/favorites/add/{{ listing.id }}" bepaalt welke serverroute de aanvraag ontvangt. Het ID verwijst naar de betreffende woning.
+type="submit" zorgt ervoor dat de knop het formulier verstuurt.
+De Liquid-voorwaarde toont of de woning al opgeslagen is.
+aria-label geeft de knop een beschrijvende toegankelijke naam.
+aria-live="polite" maakt het mogelijk dat ondersteunende technologie wijzigingen in het feedbackelement aankondigt.
+Waarom is dit belangrijk voor Progressive Enhancement?
+Het formulier is een normale HTML-formulierstructuur. Wanneer JavaScript niet beschikbaar is, kan de browser de POST-aanvraag rechtstreeks naar de server versturen. De basisactie is daardoor niet afhankelijk van JavaScript.
 
-4. Verbeteringen in server.js
+**4. De server verwerkt de favorietenactie in server.js**
+In server.js heb ik een POST-route gemaakt voor het toevoegen en verwijderen van favorieten. Dezelfde route kan zowel normale formulieraanvragen als aanvragen vanuit JavaScript verwerken.
 
-Ik heb mijn server.js aangepast om onderscheid te maken tussen normale formulieraanvragen en aanvragen vanuit JavaScript.
-In de eerdere situatie stuurde de server na het opslaan van een favoriet altijd JSON terug. Bij een normale formulieraanvraag kon de gebruiker daardoor op een pagina met JSON terechtkomen in plaats van op de website.
+Codefragment: het type aanvraag herkennen
 
-Om dit op te lossen, controleert de server de header X-Requested-With:
-
+``
 const wantsJson =
   req.get('X-Requested-With') === 'XMLHttpRequest';
+``
 
-Als de aanvraag vanuit JavaScript komt, stuurt de server een JSON-response terug:
+Wat doet deze code?
+De server controleert of de aanvraag de header X-Requested-With met de waarde XMLHttpRequest bevat.
+In mijn implementatie gebruik ik deze controle om te bepalen of de aanvraag vanuit mijn JavaScript-code komt en of de server JSON moet terugsturen.
+
+Codefragment: de favoriet verwerken en het antwoord versturen
+``
+const index = favorites.findIndex(
+  favorite => String(favorite.id) === String(id)
+);
+
+let isFavorite;
+
+if (index === -1) {
+  favorites.push({
+    id: house.id,
+    street: house.street,
+    house_nr: house.house_nr,
+    city: house.city,
+    price: house.price,
+    image: house.poster_image
+  });
+
+  isFavorite = true;
+} else {
+  favorites.splice(index, 1);
+  isFavorite = false;
+}
 
 if (wantsJson) {
   return res.json({
@@ -50,21 +106,67 @@ if (wantsJson) {
   });
 }
 
-Bij een normale formulieraanvraag wordt de gebruiker doorgestuurd naar de detailpagina:
-
 return res.redirect(`/listing/${id}`);
+``
 
-Hierdoor kan dezelfde favorietenfunctionaliteit op twee manieren worden gebruikt:
-Zonder JavaScript wordt het formulier normaal door de server verwerkt.
-Met JavaScript ontvangt de client JSON waarmee de pagina de interface kan bijwerken.
-Dit is een belangrijke verbetering, omdat de basisfunctionaliteit niet afhankelijk is van JavaScript.
+Dit fragment toont de verwerking van de favoriet en de twee mogelijke antwoorden. In de volledige route worden vooraf ook de woninggegevens opgehaald en gecontroleerd.
 
-5. Verbeteringen in script.js
+Wat doet deze code?
+De server controleert of de woning al in de favorietenlijst staat.
+Als de woning nog niet is opgeslagen, wordt deze toegevoegd.
+Als de woning al is opgeslagen, wordt deze verwijderd.
+De variabele isFavorite geeft aan wat de nieuwe status is.
+Bij een JavaScript-aanvraag stuurt de server JSON terug met de nieuwe status en het aantal favorieten.
+Bij een normale formulieraanvraag stuurt de server de browser terug naar de detailpagina.
 
-Naast de server heb ik ook mijn script.js aangepast. Deze code zorgt voor extra interacties wanneer JavaScript beschikbaar is.
-Voor het versturen van het formulier gebruik ik fetch():
+Waarom is dit belangrijk voor Progressive Enhancement?
+Dezelfde serverroute ondersteunt twee manieren om de actie uit te voeren. Zonder JavaScript wordt het normale formulier verwerkt en volgt een redirect. Met JavaScript ontvangt de client JSON, zodat de interface kan worden bijgewerkt zonder een volledige paginaherlading.
 
-fetch(form.action, {
+**5. Extra interacties in script.js**
+In script.js onderschep ik het versturen van de favorietenformulieren. Als JavaScript beschikbaar is, kan ik extra feedback geven en voorkomen dat de pagina bij iedere actie volledig opnieuw wordt geladen.
+Codefragment: het formulier onderscheppen
+
+``
+const forms = document.querySelectorAll(".favorite-form");
+
+forms.forEach((form) => {
+  form.addEventListener("submit", async function (event) {
+    event.preventDefault();
+
+    const btn = this.querySelector(".save-btn");
+    const feedback = this.querySelector(".favorite-feedback");
+
+    if (btn.classList.contains("loading")) return;
+
+    btn.classList.add("loading");
+    btn.disabled = true;
+
+    if (feedback) {
+      feedback.textContent =
+        "Favorieten worden bijgewerkt...";
+    }
+
+    // Hier volgt de fetch-aanvraag.
+  });
+});
+
+``
+Wat doet deze code?
+querySelectorAll() zoekt de favorietenformulieren op de pagina.
+addEventListener("submit", ...) voert JavaScript uit wanneer een formulier wordt verstuurd.
+event.preventDefault() voorkomt dat de normale formulieractie wordt uitgevoerd zolang deze JavaScript-handler de aanvraag afhandelt.
+De knop krijgt de status loading en wordt tijdelijk uitgeschakeld.
+De gebruiker ziet een melding dat de favorieten worden bijgewerkt.
+
+Waarom is dit belangrijk voor Progressive Enhancement?
+Deze JavaScript-code voegt extra gedrag toe aan het bestaande HTML-formulier. Als JavaScript uitgeschakeld is, wordt deze eventlistener niet uitgevoerd. De browser kan dan het formulier op de normale manier versturen.
+
+**6. De POST-aanvraag versturen met fetch()**
+Wanneer JavaScript beschikbaar is, verstuurt script.js de formulieraanvraag met fetch().
+
+Codefragment
+``
+const res = await fetch(form.action, {
   method: "POST",
   headers: {
     Accept: "application/json",
@@ -72,66 +174,96 @@ fetch(form.action, {
   }
 });
 
-Met fetch() kan JavaScript de POST-aanvraag versturen zonder dat de browser de pagina hoeft te herladen. De header X-Requested-With zorgt ervoor dat de server de aanvraag als een JavaScript-verzoek herkent.
+if (!res.ok) {
+  throw new Error("Server error");
+}
 
-Mijn script verwerkt de JSON-response en gebruikt de gegevens om de interface bij te werken.
+const data = await res.json();
 
-Ik heb onder andere de volgende interacties toegevoegd of verbeterd:
-Een laadanimatie tijdens het verwerken van de aanvraag.
-Een animatie op de favorietenknop.
-Een aangepaste knoptekst wanneer een woning wordt opgeslagen of verwijderd.
-Een feedbackmelding voor de gebruiker.
-Een hartanimatie bij het toevoegen aan favorieten.
-Het bijwerken van de favorietenteller zonder een volledige paginaherlading.
-Deze interacties maken de website prettiger in gebruik, terwijl de basisfunctionaliteit ook zonder JavaScript beschikbaar blijft.
+``
+Wat doet deze code?
+fetch(form.action, ...) verstuurt de aanvraag naar de URL van het formulier.
+method: "POST" geeft aan dat het om een POST-aanvraag gaat.
+Accept: "application/json" geeft aan dat JavaScript JSON als antwoord verwacht.
+X-Requested-With maakt de aanvraag herkenbaar voor de controle in server.js.
+res.ok controleert of de HTTP-statuscode op een succesvolle respons wijst.
+res.json() leest het JSON-antwoord uit.
+De variabele data bevat vervolgens de gegevens die de server terugstuurt, waaronder isFavorite en count.
 
-6. Hoe werkt de POST-interactie?
 
-De POST-interactie wordt gebruikt wanneer een gebruiker een woning aan de favorieten toevoegt of eruit verwijdert.
-Het proces bestaat uit de volgende stappen:
-De gebruiker klikt op de knop om een woning op te slaan of te verwijderen.
-Zonder JavaScript verstuurt de browser het HTML-formulier rechtstreeks naar de server.
-Met JavaScript onderschept script.js het formulier en verstuurt het de aanvraag via fetch().
-server.js verwerkt de aanvraag en bepaalt of de woning wordt toegevoegd of verwijderd.
-Bij een JavaScript-aanvraag stuurt de server JSON terug. Bij een normale formulieraanvraag volgt een redirect.
-De website toont de bijgewerkte favorietenstatus.
-Hierdoor kan dezelfde actie op twee manieren worden uitgevoerd. JavaScript verandert de manier waarop de gebruiker feedback krijgt, maar is niet noodzakelijk voor de basisactie.
+**7. De gebruikersinterface bijwerken**
+Na de fetch-aanvraag gebruikt mijn JavaScript de ontvangen gegevens om de interface bij te werken.
 
-7. Testen met JavaScript uitgeschakeld
+Codefragment: de favorietenteller
+``
+if (favCountEl && typeof data.count === "number") {
+  favCountEl.textContent = data.count;
+  favCountEl.classList.remove("pop");
 
-Om te controleren of Progressive Enhancement daadwerkelijk werkt, heb ik JavaScript uitgeschakeld via Chrome DevTools.
-Vervolgens heb ik de volgende functies getest:
-De homepage openen en de woningen bekijken.
-Een detailpagina openen.
-Een woning opslaan via de knop ‘Bewaren’.
-Controleren of de woning op de favorietenpagina verschijnt.
-Een woning verwijderen uit de favorieten.
-De sorteerfunctie gebruiken.
-Tijdens deze tests bleven de geteste functies werken zonder JavaScript. Ook heb ik gecontroleerd of een opgeslagen woning daadwerkelijk in de favorietenlijst verscheen en of ik deze weer kon verwijderen.
-Ik heb screenshots gemaakt en de resultaten uitgelegd in mijn GitHub Issue.
+  void favCountEl.offsetWidth;
 
-8. Testen met JavaScript ingeschakeld
-Daarna heb ik JavaScript weer ingeschakeld om de extra interacties te controleren.
-Bij deze tests kijk ik onder andere naar:
-De laad- en knopanimaties.
-De feedbackmelding bij het opslaan en verwijderen.
-De bijgewerkte tekst op de favorietenknop.
-De dynamische favorietenteller.
-De werking van de POST-aanvraag via fetch().
-Deze tests zijn belangrijk om te controleren of de extra JavaScript-functionaliteit correct samenwerkt met de server.
+  favCountEl.classList.add("pop");
+}
+``
+Wat doet deze code?
+De code controleert of de favorietenteller bestaat en of data.count een getal is.
+textContent werkt het getoonde aantal favorieten bij.
+De CSS-klasse pop voegt een visueel effect toe.
+offsetWidth wordt gelezen om de animatie opnieuw te laten starten nadat de klasse is verwijderd.
+Daarnaast heb ik in script.js feedbackmeldingen en knopanimaties toegevoegd. Bij het toevoegen of verwijderen van een woning krijgt de gebruiker daardoor direct te zien wat er is gebeurd.
 
-9. Wat heb ik geleerd?
-Door Progressive Enhancement toe te passen, heb ik geleerd dat ik niet alle functionaliteit afhankelijk moet maken van JavaScript.
-Ik begrijp nu beter hoe HTML-formulieren, POST-aanvragen, Express-routes en JavaScript met elkaar samenwerken.
-Ook heb ik geleerd dat fetch() niet automatisch betekent dat een aanvraag correct wordt verwerkt. De server moet weten welk type antwoord nodig is, en de client moet de response op de juiste manier verwerken.
+Waarom is dit belangrijk?
+Deze verbeteringen maken de website interactiever. Ze vormen de extra laag boven op de basisfunctionaliteit die via het HTML-formulier en de server beschikbaar is.
 
-Daarnaast heb ik ervaren waarom testen een belangrijk onderdeel is van het ontwikkelproces. Door JavaScript uit te schakelen, kon ik controleren of de basisfunctionaliteit echt bleef werken in plaats van alleen te vertrouwen op het gedrag van de website met JavaScript aan.
+**8. Hoe werkt de volledige interactie?**
+De favorietenfunctionaliteit werkt als volgt:
+De gebruiker klikt op de knop Bewaren.
+Het HTML-formulier verstuurt een POST-aanvraag naar /favorites/add/:id.
+Zonder JavaScript verwerkt de server de aanvraag en volgt een redirect naar de detailpagina.
+Met JavaScript onderschept script.js het formulier en verstuurt fetch() de POST-aanvraag.
+De server verwerkt de favorietenactie.
+Bij een JavaScript-aanvraag stuurt de server JSON terug.
+JavaScript verwerkt de respons en werkt de knop, feedback en favorietenteller bij
+Hierdoor kan dezelfde basisactie zowel met als zonder JavaScript worden uitgevoerd.
 
-10. Conclusie
-Met mijn Funda-project heb ik Progressive Enhancement onderzocht, toegepast en getest. Ik heb server.js verbeterd om normale formulieraanvragen en JavaScript-aanvragen verschillend af te handelen. Ook heb ik script.js verbeterd om extra interacties en feedback te bieden.
+**9. Testen met JavaScript uitgeschakeld en ingeschakeld**
+Om te controleren of mijn implementatie volgens Progressive Enhancement werkt, heb ik de website in Chrome DevTools getest met JavaScript uitgeschakeld en daarna opnieuw met JavaScript ingeschakeld.
 
-De uitgevoerde tests laten zien dat de homepage, detailpagina, sorteerfunctie en geteste favorietenacties blijven werken zonder JavaScript.
+Testen met JavaScript uitgeschakeld
+Ik heb gecontroleerd of:
+De homepage en woningen zichtbaar blijven.
+Een detailpagina geopend kan worden.
+Een woning via het formulier kan worden opgeslagen.
+De opgeslagen woning op de favorietenpagina verschijnt.
+Een woning weer verwijderd kan worden.
+De sorteerfunctie werkt.
+Bij deze tests controleerde ik of de basisfunctionaliteiten via HTML en de server blijven werken.
+Testen met JavaScript ingeschakeld
 
-Daarmee heb ik aangetoond hoe ik de basisfunctionaliteit van een website onafhankelijk kan houden van extra JavaScript-interacties. De screenshots, testresultaten en codewijzigingen zijn vastgelegd in mijn GitHub Issue.
+Vervolgens heb ik gecontroleerd of:
+De formulieraanvraag via fetch() werkt.
+De server de verwachte JSON-respons terugstuurt.
+De knoptekst en favorietenteller worden bijgewerkt.
+De laadanimaties en feedbackmeldingen verschijnen.
+Foutmeldingen worden getoond als de aanvraag niet lukt.
+Ik heb de testresultaten en screenshots vastgelegd in mijn GitHub Issue.
 
-Een aandachtspunt is dat de favorieten in mijn huidige implementatie in een tijdelijke servervariabele worden bewaard. Deze gegevens kunnen verloren gaan wanneer de server opnieuw wordt gestart. Voor permanente opslag zou een database of andere duurzame opslag nodig zijn.
+**10. Wat heb ik geleerd?**
+Door Progressive Enhancement toe te passen, heb ik geleerd dat belangrijke functionaliteit niet onnodig afhankelijk moet zijn van JavaScript.
+
+Ik begrijp nu beter hoe HTML-formulieren, POST-aanvragen, Express-routes en JSON-responses samenwerken. Ook heb ik geleerd hoe fetch() de gebruikerservaring kan verbeteren door de pagina niet volledig opnieuw te laden.
+
+Daarnaast heb ik ervaren waarom testen belangrijk is. Door JavaScript uit te schakelen, kon ik onderzoeken of de basisfunctionaliteit daadwerkelijk beschikbaar blijft.
+
+**11. Aandachtspunten**
+Mijn favorieten worden momenteel opgeslagen in de tijdelijke servervariabele favorites. Deze gegevens kunnen verloren gaan wanneer de server opnieuw wordt gestart. Voor permanente opslag is een database of andere duurzame opslag nodig.
+
+Ook is de header X-Requested-With in deze implementatie een manier om het type aanvraag te herkennen. Deze header is geen beveiligingsmaatregel en mag niet worden gebruikt om zelfstandig te bepalen of een aanvraag betrouwbaar is.
+
+**12. Conclusie**
+Met mijn Funda-project heb ik Progressive Enhancement toegepast door een HTML-formulier als basis te gebruiken en de server zowel normale formulieraanvragen als JavaScript-aanvragen te laten verwerken.
+
+In detail.liquid staat het formulier, in server.js wordt de favorietenactie verwerkt en in script.js staan de extra interacties en feedback.
+Door te testen met JavaScript uitgeschakeld en ingeschakeld, heb ik onderzocht of de basisfunctionaliteit blijft werken en of JavaScript de gebruikerservaring correct verbetert.
+
+De codefragmenten, screenshots en testresultaten vormen samen de documentatie van mijn aanpak en de verbeteringen die ik tijdens mijn reparatie heb uitgevoerd.
